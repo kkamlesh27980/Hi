@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>INDIA: CITY RUN — 3D Browser Game</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d18;font-family:system-ui,Arial;color:#fff;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:linear-gradient(135deg,#111c2ddd,#07101ddd);border:1px solid #5e789a88;border-radius:13px;padding:9px 12px;box-shadow:0 8px 25px #0007}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#brand{font-weight:900;letter-spacing:1px;font-size:13px;color:#80e8ff}#city{font-weight:800;font-size:15px}
+#mission{position:absolute;top:72px;left:10px;max-width:min(75vw,340px);font-size:12px;line-height:1.35}
+#status{position:absolute;top:72px;right:10px;text-align:right;font-size:12px}
+#bottom{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end}
+#stick{width:116px;height:116px;border-radius:50%;background:#d7eaff22;border:2px solid #d7eaff77;position:relative;pointer-events:auto}
+#nub{position:absolute;width:48px;height:48px;left:32px;top:32px;border-radius:50%;background:#8de8ffbb;border:2px solid #fff9}
+.actions{display:flex;gap:9px;pointer-events:auto;align-items:end}
+.action{border:1px solid #9feaff99;background:#12324add;color:white;border-radius:50%;width:62px;height:62px;font-weight:800;font-size:11px;box-shadow:0 5px 16px #0008}
+.action.big{width:72px;height:72px;background:#087c78dd}
+#toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:clamp(16px,4vw,24px);font-weight:900;text-align:center;text-shadow:0 3px 10px #000;opacity:0;transition:opacity .25s;max-width:90vw}
+#help{position:absolute;bottom:139px;left:50%;transform:translateX(-50%);font-size:10px;color:#d5e9ff;background:#07101dcc;padding:5px 9px;border-radius:20px;white-space:nowrap}
+#start{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#1c4c68,#080d18 70%);padding:22px}
+#startcard{max-width:440px;text-align:center;padding:25px;border:1px solid #72dfff66;border-radius:20px;background:#071323eF;box-shadow:0 20px 70px #0009}
+h1{font-size:clamp(28px,8vw,42px);line-height:1;margin:0 0 8px;color:#8ceaff}#start p{color:#c4d8e9;font-size:14px;line-height:1.5}
+#play{border:0;border-radius:12px;background:linear-gradient(90deg,#00a9a0,#1978d2);color:white;font-weight:900;font-size:17px;padding:13px 28px;margin-top:8px}
+#mapline{font-size:11px;color:#9fbad1}
+@media(min-width:700px){#stick{width:130px;height:130px}#nub{left:38px;top:38px}.action{width:70px;height:70px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div id="top"><div class="panel"><div id="brand">INDIA: CITY RUN</div><div id="city">DELHI • OLD CITY</div></div><div class="panel" id="score">⭐ 0</div></div>
+ <div id="mission" class="panel"><b>MISSION 01 — RESCUE & GUIDE</b><br>Gali mein ghoom rahe 3 kutto ko rescue van tak guide karo. Unke paas dheere jao.</div>
+ <div id="status" class="panel">❤️ <span id="hp">100</span><br>🐾 <span id="rescued">0</span>/3</div>
+ <div id="toast"></div>
+ <div id="help">Joystick: move • RUN: sprint • ACTION: interact</div>
+ <div id="bottom"><div id="stick"><div id="nub"></div></div><div class="actions"><button class="action" id="run">RUN</button><button class="action big" id="act">ACTION</button></div></div>
+</div>
+<div id="start"><div id="startcard"><h1>INDIA:<br>CITY RUN</h1><p>Ek cinematic 3D city adventure. Delhi, Bihar, Uttar Pradesh, Maharashtra aur Jharkhand ke inspired zones explore karo, missions complete karo aur city ko help karo.</p><p id="mapline">5 regions • Rescue missions • Patrol chase • Mobile touch controls</p><button id="play">PLAY GAME</button><p style="font-size:10px">Prototype: internet connection required to load the 3D engine.</p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+
+const root=document.querySelector('#game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8ab7d0); scene.fog=new THREE.Fog(0x8ab7d0,38,125);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8efff,0x405060,2));
+const sun=new THREE.DirectionalLight(0xfff0d5,2.3);sun.position.set(-25,45,20);sun.castShadow=true;scene.add(sun);
+const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground= new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat(0x4b7658));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const roadmat=mat(0x293442),lineMat=mat(0xf5d77a);
+function road(x,z,w,d){let m=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),roadmat);m.position.set(x,.04,z);m.receiveShadow=true;scene.add(m);if(w>d){for(let k=-w/2+3;k<w/2;k+=5){let l=new THREE.Mesh(new THREE.BoxGeometry(2,.1,.12),lineMat);l.position.set(x+k,.1,z);scene.add(l)}}else{for(let k=-d/2+3;k<d/2;k+=5){let l=new THREE.Mesh(new THREE.BoxGeometry(.12,.1,2),lineMat);l.position.set(x,.1,z+k);scene.add(l)}}}
+road(0,0,180,10);road(0,0,10,180);road(0,35,180,7);road(35,0,7,180);
+const palette=[0xd66e4d,0xe4b95b,0x7e9ec2,0x9a83b7,0x6caa8d,0xd1d5d8];
+function building(x,z,w,d,h,c){let b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;scene.add(b);
+ const win=mat(0x9fe1ec,.35);for(let y=2;y<h-1;y+=3)for(let xx=-w/2+1.2;xx<w/2-.5;xx+=2){let q=new THREE.Mesh(new THREE.BoxGeometry(.65,.9,.08),win);q.position.set(x+xx,y,z+d/2+.05);scene.add(q)}}
+for(let x=-75;x<=75;x+=15)for(let z=-75;z<=75;z+=15){if(Math.abs(x)<12||Math.abs(z)<12||Math.abs(x-35)<5||Math.abs(z-35)<5)continue;let h=7+Math.random()*19;building(x,z,7+Math.random()*3,7+Math.random()*3,h,palette[Math.floor(Math.random()*palette.length)])}
+function tree(x,z){let t=new THREE.Group();let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,2),mat(0x765039));trunk.position.y=1;t.add(trunk);let crown=new THREE.Mesh(new THREE.SphereGeometry(1.6,10,8),mat(0x27764c));crown.position.y=2.7;t.add(crown);t.position.set(x,0,z);scene.add(t)}
+for(let i=0;i<55;i++){let x=(Math.random()-.5)*150,z=(Math.random()-.5)*150;if(Math.abs(x)<9||Math.abs(z)<9)continue;tree(x,z)}
+// Player
+const player=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.55,.9,4,8),mat(0x168cbd));body.position.y=1.25;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),mat(0xd99b70));head.position.y=2.15;player.add(head);
+const pack=new THREE.Mesh(new THREE.BoxGeometry(.65,.8,.28),mat(0x192c4b));pack.position.set(0,1.35,-.48);player.add(pack);player.position.set(0,0,5);scene.add(player);
+// Dogs, stylized friendly rescue targets
+function makeDog(x,z){let g=new THREE.Group(),brown=mat(0xb77943);let torso=new THREE.Mesh(new THREE.BoxGeometry(1.15,.65,.55),brown);torso.position.y=.62;g.add(torso);let hd=new THREE.Mesh(new THREE.SphereGeometry(.38,10,8),brown);hd.position.set(.62,.85,0);g.add(hd);for(let s of [-1,1]){let ear=new THREE.ConeGeometry(.14,.35,5);let e=new THREE.Mesh(ear,brown);e.position.set(.72,1.15,s*.22);g.add(e)}g.position.set(x,0,z);scene.add(g);return g}
+const dogs=[makeDog(8,5),makeDog(-12,-9),makeDog(18,23)];let dogDone=[false,false,false];
+const van=new THREE.Group();let vb=new THREE.Mesh(new THREE.BoxGeometry(3,1.6,1.7),mat(0xf0f4f7));vb.position.y=1;van.add(vb);let roof=new THREE.Mesh(new THREE.BoxGeometry(1.2,.35,1.2),mat(0x18a8a1));roof.position.y=1.95;van.add(roof);van.position.set(-5,0,-5);scene.add(van);
+const patrol=new THREE.Group();let pc=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.2,1.4),mat(0x263d69));pc.position.y=.8;patrol.add(pc);let beacon=new THREE.Mesh(new THREE.BoxGeometry(.7,.2,.3),mat(0xff4949));beacon.position.y=1.55;patrol.add(beacon);patrol.position.set(28,0,-24);scene.add(patrol);
+const zones=[['DELHI • OLD CITY',0x8ab7d0],['BIHAR • RIVER TOWN',0x8dbb9c],['UTTAR PRADESH • HERITAGE',0xd2b17b],['MAHARASHTRA • METRO',0x9c9bc7],['JHARKHAND • GREEN HILLS',0x82aa83]];
+let zone=0,hp=100,rescued=0,score=0,mission=0,toastTimer=0,hitCooldown=0,patrolMode=false;
+const $=s=>document.querySelector(s);
+function toast(t){$('#toast').textContent=t;$('#toast').style.opacity=1;toastTimer=2.2}
+function updateHud(){$('#city').textContent=zones[zone][0];$('#hp').textContent=Math.max(0,Math.round(hp));$('#rescued').textContent=rescued;$('#score').textContent='⭐ '+score}
+function nextZone(){zone=(zone+1)%zones.length;scene.background=new THREE.Color(zones[zone][1]);scene.fog.color.setHex(zones[zone][1]);player.position.set(0,0,5);toast('NEW REGION UNLOCKED: '+zones[zone][0]);score+=100;updateHud()}
+let moveX=0,moveY=0,running=false,keys={};const stick=$('#stick'),nub=$('#nub');let stickOn=false;
+function setStick(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=42;if(len>max){dx*=max/len;dy*=max/len}nub.style.transform=`translate(${dx}px,${dy}px)`;moveX=dx/max;moveY=dy/max}
+stick.addEventListener('pointerdown',e=>{stickOn=true;stick.setPointerCapture(e.pointerId);setStick(e)});stick.addEventListener('pointermove',e=>{if(stickOn)setStick(e)});stick.addEventListener('pointerup',()=>{stickOn=false;moveX=moveY=0;nub.style.transform='translate(0,0)'});
+$('#run').onpointerdown=()=>running=true;$('#run').onpointerup=$('#run').onpointercancel=()=>running=false;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='Shift')running=true});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key==='Shift')running=false});
+function interact(){if(mission===0){let nearest=-1,dist=999;dogs.forEach((d,i)=>{if(!dogDone[i]){let v=d.position.distanceTo(player.position);if(v<dist){dist=v;nearest=i}}});if(nearest>=0&&dist<4.2){dogDone[nearest]=true;dogs[nearest].visible=false;rescued++;score+=50;toast('Dog safely guided! +50');if(rescued===3){mission=1;toast('MISSION COMPLETE! Patrol checkpoint unlocked.')}}else if(player.position.distanceTo(van.position)<5&&rescued===3){mission=1;toast('Rescue team ready. Next: reach checkpoint.')}else toast('Dog ya rescue van ke paas jao.')}}else if(mission===1){if(player.position.distanceTo(patrol.position)<6){mission=2;score+=150;toast('CHECKPOINT CLEARED! Cinematic escape unlocked.')}else toast('Blue checkpoint vehicle tak pahucho.')}else{nextZone();mission=0;rescued=0;dogDone=[false,false,false];dogs.forEach((d,i)=>{d.visible=true;d.position.set([8,-12,18][i],0,[5,-9,23][i])});toast('Next region mission started!')}updateHud()}
+$('#act').onclick=interact;
+function animate(){requestAnimationFrame(animate);let dt=.016;let x=moveX+(keys.d?1:0)-(keys.a?1:0),z=moveY+(keys.s?1:0)-(keys.w?1:0);let len=Math.hypot(x,z);if(len>1){x/=len;z/=len}let speed=running?10:5.5;player.position.x+=x*speed*dt;player.position.z+=z*speed*dt;if(len>.08)player.rotation.y=Math.atan2(x,z);
+player.position.x=THREE.MathUtils.clamp(player.position.x,-83,83);player.position.z=THREE.MathUtils.clamp(player.position.z,-83,83);
+dogs.forEach((d,i)=>{if(!dogDone[i]){let dist=d.position.distanceTo(player.position);if(dist<2.2&&hitCooldown<=0){hp-=8;hitCooldown=1.2;toast('Dog startled! Back up and approach slowly. -8 health');if(hp<=0){hp=100;player.position.set(0,0,5);toast('Rescue team helped you recover. Try again.')}updateHud()}}});
+hitCooldown-=dt;
+// Patrol follows only during checkpoint mission; detention is a soft reset, not combat
+if(mission===1){let dx=player.position.x-patrol.position.x,dz=player.position.z-patrol.position.z,dd=Math.hypot(dx,dz);if(dd>3){patrol.position.x+=dx/dd*2.8*dt;patrol.position.z+=dz/dd*2.8*dt}if(dd<2.8){hp=Math.max(50,hp-10);player.position.set(0,0,5);toast('Patrol ne rok liya — checkpoint se dobara try karo.');updateHud()}}
+camera.position.lerp(new THREE.Vector3(player.position.x,player.position.y+8,player.position.z+12),.08);camera.lookAt(player.position.x,1,player.position.z);
+if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('#toast').style.opacity=0}
+renderer.render(scene,camera)}
+$('#play').onclick=()=>{$('#start').style.display='none';toast('MISSION 01: 3 dogs ko safely rescue karo');animate()};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+updateHud();
+</script>
+</body></html>
